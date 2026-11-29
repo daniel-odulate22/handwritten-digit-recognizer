@@ -1,41 +1,40 @@
-# Testing and Documentation
+# Testing Notes
 
-## Overview
+## Scope
 
-Testing focused on verifying the handwritten digit recognizer's frontend, backend API, image preprocessing and error handling.
+Testing covers the browser interface, canvas input validation, communication with the Flask API, image preprocessing, and prediction output.
 
-## API
+## Checks confirmed during local integration
 
-### GET /health
+The project owner confirmed the following checks using the locally running frontend and Flask backend:
 
-Returns the status of the Flask server and confirms whether the trained model is loaded.
+- The application interface loads.
+- Digits can be drawn on the canvas.
+- The canvas can be cleared.
+- An empty canvas is rejected with a prompt to draw a digit.
+- The integrated application returns predictions for handwritten examples of digits 0–9.
 
-### POST /predict
+The backend health endpoint was also checked and returned a successful status with the model loaded.
 
-Accepts a Base64-encoded image and returns:
+These are manual integration checks, not automated tests. Results can vary with handwriting and drawing input.
 
-- Predicted digit
-- Prediction confidence
-- Probability values for digits 0–9
+## Additional API checks
 
-## Frontend Testing
+The following cases should be tested and recorded separately before claiming full API test coverage:
 
-The frontend was checked for:
+- A request with no `image` field.
+- Invalid base64 or malformed image data.
+- A blank image sent directly to `POST /predict`.
+- A request made while the backend is unavailable.
+- The structure and length of the returned probability array.
 
-- Digit drawing
-- Canvas clearing
-- Blank-canvas validation
-- Mock prediction
-- Prediction display
-- Confidence display
-- Probability bars
-- Error messages
-- Backend API communication
+## API endpoints
 
-## Known Issue
+- `GET /health` reports the Flask server status and whether the model is loaded.
+- `POST /predict` accepts a base64 image and returns `predicted_digit`, `confidence`, and `probabilities`.
 
-Local backend setup encountered a Python dependency installation issue involving Pillow. This prevented complete local TensorFlow integration testing.
+See [API_CONTRACT.md](API_CONTRACT.md) for the request and response contract.
 
-## Conclusion
+## Reporting
 
-The implemented frontend and backend components follow the documented API contract and provide the required functionality for the handwritten digit recognition system.
+Record the input, expected result, actual result, and pass/fail status for each test. Include screenshots or request/response evidence where practical. Do not mark a test as passed unless it has been executed.
