@@ -2,7 +2,7 @@
 
 A machine learning-powered web application that recognises handwritten digits (0–9) using a CNN trained on the MNIST dataset.
 
-https://github.com/daniel-odulate22/handwritten-digit-recognizer/blob/main/example.png
+<img src= "https://github.com/daniel-odulate22/handwritten-digit-recognizer/blob/main/example.png"/>
 
 ## Technologies
 
