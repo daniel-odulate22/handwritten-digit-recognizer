@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
 from PIL import Image, ImageOps
 from tensorflow.keras.models import load_model
@@ -13,14 +13,18 @@ from tensorflow.keras.models import load_model
 app = Flask(__name__)
 CORS(app)
 
-MODEL_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "model"
-    / "handwritten_digit_model.keras"
-)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+MODEL_PATH = PROJECT_ROOT / "model" / "handwritten_digit_model.keras"
+FRONTEND_PATH = PROJECT_ROOT / "frontend" / "index.html"
 
-# Load the trained model once when the API starts, not on every request.
+# Load the trained model once per serverless instance, not on every request.
 model = load_model(MODEL_PATH, compile=False)
+
+
+@app.route("/", methods=["GET"])
+def home():
+    """Serve the web interface from the same origin as the prediction API."""
+    return send_file(FRONTEND_PATH)
 
 
 def preprocess_image(image_bytes):
