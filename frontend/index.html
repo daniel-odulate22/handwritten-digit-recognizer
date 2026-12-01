@@ -1,23 +1,9 @@
 <!DOCTYPE html>
-<!--
-  Handwritten Digit Recognizer: frontend (HTML + CSS + vanilla JS only)
-
-  - 280x280 canvas, black background, white strokes (mouse + touch)
-  - "Recognize" exports the canvas with canvas.toDataURL("image/png")
-    and POSTs it to the Flask backend at POST /predict
-  - Request body (JSON):  { "image": "data:image/png;base64,...." }
-  - Expected response:    { "predicted_digit": 7, "confidence": 0.98, "probabilities": [ ...10 floats... ] }
-
-  Where to put it in the Flask project:
-    templates/index.html  (serve with render_template) or static/index.html
-
-  Testing without the backend: tick "Use local mock response" below.
-  No TensorFlow or Python is needed on the frontend.
--->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Draw a handwritten digit and let a convolutional neural network recognize it.">
   <title>Handwritten Digit Recognizer</title>
   <style>
     :root { --bg:#f6f6f3; --fg:#1d1d1b; --muted:#6a6a64; --card:#fff; --border:#d9d9d2; --accent:#2f6fed; --error:#c0392b; }
@@ -32,16 +18,11 @@
     .layout { display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
     .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; }
-
-    /* Canvas is fixed at 280x280 pixels */
     #canvas { display:block; width:280px; height:280px; background:#000; border-radius:8px; cursor:crosshair; touch-action:none; max-width:100%; }
-
     .buttons { display:flex; gap:8px; margin-top:12px; }
     button { font:inherit; padding:8px 18px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--fg); cursor:pointer; }
     button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
     button:disabled { opacity:.55; cursor:not-allowed; }
-    label.mock { display:flex; align-items:center; gap:6px; margin-top:12px; font-size:14px; color:var(--muted); }
-
     #digit { font-size:84px; font-weight:700; line-height:1; color:var(--accent); min-height:84px; }
     #confidence { color:var(--muted); margin:6px 0 14px; }
     #error { color:var(--error); margin:6px 0 14px; display:none; }
@@ -60,14 +41,11 @@
   <div class="layout">
     <section class="card">
       <h2>Draw here</h2>
-      <canvas id="canvas" width="280" height="280"></canvas>
+      <canvas id="canvas" width="280" height="280" aria-label="Drawing canvas"></canvas>
       <div class="buttons">
         <button id="clearBtn" type="button">Clear</button>
         <button id="recognizeBtn" type="button" class="primary">Recognize</button>
       </div>
-      <label class="mock">
-        <input type="checkbox" id="mockToggle"> Use local mock response (no backend needed)
-      </label>
     </section>
 
     <section class="card">
@@ -84,22 +62,19 @@
 (function () {
   "use strict";
 
-  // ---- Config -------------------------------------------------------------
-  var PREDICT_URL = "http://127.0.0.1:5000/predict";   // Flask endpoint
-  var BRUSH_SIZE  = 20;           // stroke width in canvas pixels
+  // Same-origin API: works locally through Flask and after Vercel deployment.
+  var PREDICT_URL = "/predict";
+  var BRUSH_SIZE = 20;
 
-  // ---- Elements -----------------------------------------------------------
   var canvas = document.getElementById("canvas");
   var ctx = canvas.getContext("2d");
   var clearBtn = document.getElementById("clearBtn");
   var recognizeBtn = document.getElementById("recognizeBtn");
-  var mockToggle = document.getElementById("mockToggle");
   var digitEl = document.getElementById("digit");
   var confEl = document.getElementById("confidence");
   var errorEl = document.getElementById("error");
   var barsEl = document.getElementById("bars");
 
-  // ---- Canvas setup: black background, white strokes ----------------------
   function resetCanvas() {
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -110,14 +85,16 @@
   }
   resetCanvas();
 
-  // ---- Drawing (pointer events cover mouse, touch and pen) ----------------
-  var drawing = false, last = null;
+  // Pointer events support mouse, touch and stylus input.
+  var drawing = false;
+  var last = null;
 
   function point(e) {
-    // Map from displayed size to the 280x280 internal canvas
-    var r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * canvas.width / r.width,
-             y: (e.clientY - r.top) * canvas.height / r.height };
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * canvas.width / rect.width,
+      y: (e.clientY - rect.top) * canvas.height / rect.height
+    };
   }
 
   canvas.addEventListener("pointerdown", function (e) {
@@ -125,7 +102,6 @@
     drawing = true;
     last = point(e);
     canvas.setPointerCapture(e.pointerId);
-    // draw a dot so a single tap also leaves a mark
     ctx.beginPath();
     ctx.moveTo(last.x, last.y);
     ctx.lineTo(last.x + 0.01, last.y);
@@ -143,27 +119,30 @@
     last = p;
   });
 
-  function stopDrawing() { drawing = false; last = null; }
+  function stopDrawing() {
+    drawing = false;
+    last = null;
+  }
   canvas.addEventListener("pointerup", stopDrawing);
   canvas.addEventListener("pointercancel", stopDrawing);
+  canvas.addEventListener("lostpointercapture", stopDrawing);
 
-  // ---- Results UI ---------------------------------------------------------
   for (var i = 0; i < 10; i++) {
     barsEl.insertAdjacentHTML("beforeend",
       '<div class="row"><b>' + i + '</b><div class="track"><div class="fill" id="fill' + i +
       '"></div></div><span id="pct' + i + '">0%</span></div>');
   }
 
-  function setBars(probs) {
+  function setBars(probabilities) {
     for (var i = 0; i < 10; i++) {
-      var p = probs && typeof probs[i] === "number" ? probs[i] : 0;
-      document.getElementById("fill" + i).style.width = (p * 100) + "%";
-      document.getElementById("pct" + i).textContent = (p * 100).toFixed(0) + "%";
+      var probability = probabilities && typeof probabilities[i] === "number" ? probabilities[i] : 0;
+      document.getElementById("fill" + i).style.width = (probability * 100) + "%";
+      document.getElementById("pct" + i).textContent = (probability * 100).toFixed(0) + "%";
     }
   }
 
-  function showError(msg) {
-    errorEl.textContent = msg;
+  function showError(message) {
+    errorEl.textContent = message;
     errorEl.style.display = "block";
     digitEl.textContent = "–";
     confEl.textContent = "";
@@ -186,61 +165,54 @@
   }
   clearBtn.addEventListener("click", clearAll);
 
-  // ---- Helpers ------------------------------------------------------------
   function isBlank() {
-    var d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    for (var i = 0; i < d.length; i += 4) { if (d[i] > 0) return false; }
+    var pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (var i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 0) return false;
+    }
     return true;
   }
 
-  // Local fake response in the agreed API format, used only when the
-  // "mock" checkbox is ticked (handy if the backend isn't running yet).
-  function mockPredict() {
-    var digit = Math.floor(Math.random() * 10);
-    var probs = [], rest = 0, i;
-    for (i = 0; i < 10; i++) { probs.push(i === digit ? 0 : Math.random()); rest += probs[i]; }
-    var conf = 0.8 + Math.random() * 0.19;
-    for (i = 0; i < 10; i++) { probs[i] = i === digit ? conf : probs[i] / rest * (1 - conf); }
-    return new Promise(function (resolve) {
-      setTimeout(function () { resolve({ predicted_digit: digit, confidence: conf, probabilities: probs }); }, 400);
-    });
-  }
-
-  // ---- Recognize ----------------------------------------------------------
   function recognize() {
-    if (isBlank()) { showError("Please draw a digit first."); return; }
+    if (isBlank()) {
+      showError("Please draw a digit first.");
+      return;
+    }
 
-    var imageData = canvas.toDataURL("image/png");   // "data:image/png;base64,...."
-
+    var imageData = canvas.toDataURL("image/png");
     recognizeBtn.disabled = true;
     recognizeBtn.textContent = "Recognizing…";
     errorEl.style.display = "none";
 
-    var request;
-    if (mockToggle.checked) {
-      request = mockPredict();
-    } else {
-      request = fetch(PREDICT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: imageData })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("Server returned " + res.status);
-        return res.json();
+    fetch(PREDICT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: imageData })
+    })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) {
+            throw new Error(data.error || "Server returned " + response.status);
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (typeof data.predicted_digit !== "number" ||
+            typeof data.confidence !== "number" ||
+            !Array.isArray(data.probabilities) ||
+            data.probabilities.length !== 10) {
+          throw new Error("Unexpected response format from /predict");
+        }
+        showResult(data);
+      })
+      .catch(function (error) {
+        showError("Could not get a prediction: " + error.message);
+      })
+      .then(function () {
+        recognizeBtn.disabled = false;
+        recognizeBtn.textContent = "Recognize";
       });
-    }
-
-    request.then(function (data) {
-      if (typeof data.predicted_digit !== "number" || typeof data.confidence !== "number") {
-        throw new Error("Unexpected response format from /predict");
-      }
-      showResult(data);
-    }).catch(function (err) {
-      showError("Could not get a prediction: " + err.message);
-    }).then(function () {
-      recognizeBtn.disabled = false;
-      recognizeBtn.textContent = "Recognize";
-    });
   }
   recognizeBtn.addEventListener("click", recognize);
 })();
