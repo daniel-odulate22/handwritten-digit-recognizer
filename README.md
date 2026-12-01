@@ -17,13 +17,13 @@ A machine learning-powered web application that recognises handwritten digits (0
 handwritten-digit-recognizer/
 ├── app.py                         # Vercel Flask entry point
 ├── vercel.json                    # Vercel function configuration
-├── requirements.txt               # Root deployment dependencies
+├── requirements.txt               # Vercel deployment dependencies
 ├── .python-version                # Python runtime version
 ├── backend/
 │   ├── __init__.py
 │   ├── app.py                     # Flask app, preprocessing and prediction API
 │   ├── preprocessing.py           # Placeholder
-│   └── requirements.txt           # Backend dependencies
+│   └── requirements.txt           # Local backend dependencies
 ├── docs/
 │   ├── API_CONTRACT.md
 │   └── TESTING.md
@@ -80,13 +80,13 @@ The frontend and API are served by Flask from the same origin.
    source .venv/bin/activate
    ```
 
-2. Install the dependencies:
+2. Install the local backend dependencies:
 
    ```bash
    pip install -r backend/requirements.txt
    ```
 
-3. Start the Flask application from the repository root:
+3. Start Flask from the repository root:
 
    ```bash
    python backend/app.py
@@ -94,7 +94,7 @@ The frontend and API are served by Flask from the same origin.
 
 4. Open **http://127.0.0.1:5000**. The drawing page and API are served by the same Flask application.
 
-5. Check the model status at **http://127.0.0.1:5000/health**. A successful response contains `"status": "ok"` and `"model_loaded": true`.
+5. Check model status at **http://127.0.0.1:5000/health**. A successful response contains `"status": "ok"` and `"model_loaded": true`.
 
 ## Deploy to Vercel
 
@@ -106,14 +106,16 @@ The repository includes the Vercel entry point and configuration. To deploy:
 4. Let Vercel detect the Flask/Python application. Do not add a custom build command or output directory.
 5. Deploy.
 
-The project pins Python 3.12 in `.python-version`, matching the version used during local TensorFlow testing. The root `requirements.txt` installs the backend dependencies for Vercel.
+The project pins Python 3.12 in `.python-version`, matching the version used during local TensorFlow testing.
+
+The root `requirements.txt` uses `tensorflow-cpu==2.21.0` for the Linux hosting environment. This is intentional: the application performs CPU inference, so it does not need GPU-enabled TensorFlow. The local `backend/requirements.txt` continues to use `tensorflow==2.21.0`, the package used during development.
 
 After deployment, verify:
 - The deployment's root URL displays the drawing interface.
 - `/health` returns a successful response with `model_loaded: true`.
 - Drawing and submitting a digit returns a prediction from the model.
 
-**Important:** The repository is configured for Vercel deployment, but a successful public deployment has not been confirmed until these checks pass. Vercel's Python Function bundle-size and execution limits apply; TensorFlow dependency installation and model loading must be verified in the deployment logs.
+**Deployment note:** TensorFlow is a large dependency. Vercel's standard Python Function bundle limit is 500 MB; its Large Functions beta supports larger bundles up to 5 GB on eligible projects. If the build reports a bundle-size error, check the project's Large Functions eligibility/settings before changing the application architecture. A successful public deployment is not confirmed until the checks above pass.
 
 ## Prediction API
 
