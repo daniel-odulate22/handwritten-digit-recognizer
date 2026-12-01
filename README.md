@@ -7,40 +7,46 @@ A machine learning-powered web application that recognises handwritten digits (0
 ## Technologies
 
 - **Machine learning:** Python, TensorFlow / Keras, NumPy, Pillow
-- **Backend:** Flask, Flask-CORS
+- **Backend:** Flask
 - **Frontend:** HTML, CSS, JavaScript
+- **Hosting:** Vercel (Python runtime)
 
 ## Project structure
 
 ```text
 handwritten-digit-recognizer/
+├── app.py                         # Vercel Flask entry point
+├── vercel.json                    # Vercel function configuration
+├── requirements.txt               # Root deployment dependencies
+├── .python-version                # Python runtime version
 ├── backend/
-│   ├── app.py
-│   ├── preprocessing.py
-│   └── requirements.txt
+│   ├── __init__.py
+│   ├── app.py                     # Flask app, preprocessing and prediction API
+│   ├── preprocessing.py           # Placeholder
+│   └── requirements.txt           # Backend dependencies
 ├── docs/
 │   ├── API_CONTRACT.md
 │   └── TESTING.md
 ├── frontend/
-│   ├── index.html
-│   ├── script.js
-│   └── style.css
+│   ├── index.html                 # HTML, CSS and JavaScript
+│   ├── script.js                  # Placeholder
+│   └── style.css                  # Placeholder
 ├── model/
 │   └── handwritten_digit_model.keras
 ├── tests/
 │   └── TEST_REPORT.md
 ├── training/
-│   └── train.py
+│   └── train.py                   # Placeholder
 ├── example.png
-├── README.md
-└── .gitignore
+└── README.md
 ```
 
 **Implementation notes:**
-- The current frontend's HTML, CSS, and JavaScript are contained in `frontend/index.html`. The separate `script.js` and `style.css` files are placeholders.
-- Image preprocessing is currently implemented inside `backend/app.py`. The separate `backend/preprocessing.py` file is a placeholder.
-- The model was trained in Google Colab and exported to `model/handwritten_digit_model.keras`. The `training/train.py` file is a placeholder; it is not the script used to produce the submitted model.
-- `tests/TEST_REPORT.md` contains the manual testing report. It is not an automated test suite.
+- The frontend's HTML, CSS, and JavaScript are contained in `frontend/index.html`. The separate `script.js` and `style.css` files are placeholders.
+- Image preprocessing is implemented inside `backend/app.py`.
+- The model was trained in Google Colab and exported to `model/handwritten_digit_model.keras`. The `training/train.py` file is a placeholder.
+- `tests/TEST_REPORT.md` contains the manual testing report; it is not an automated test suite.
+- The root `app.py` exposes the existing Flask application to Vercel. The application serves the frontend and API from the same origin.
 
 ## Model training and performance
 
@@ -52,72 +58,66 @@ The CNN was trained using the MNIST handwritten digit dataset in Google Colab.
 - Test accuracy: **99.04%**
 - Test loss: **0.0252**
 
-The reported accuracy and loss are measured on the MNIST test dataset. Results on arbitrary drawings may differ because users' handwriting and drawing styles can vary.
-
-## Requirements
-
-The project was tested with:
-
-- Python 3.12
-- TensorFlow 2.21.0
-- pip
-- A modern web browser
-
-Other dependency versions may require compatibility adjustments.
+These results are measured on the MNIST test dataset. Accuracy on arbitrary user drawings may differ because handwriting and drawing styles vary.
 
 ## Run locally
 
-Run the following commands from the repository root.
+The frontend and API are served by Flask from the same origin.
 
-1. Create a virtual environment:
+1. Create and activate a virtual environment:
 
    ```bash
    python -m venv .venv
    ```
 
-2. Activate it.
-
    **Windows PowerShell:**
-
    ```powershell
    .venv\Scripts\Activate.ps1
    ```
 
    **macOS / Linux:**
-
    ```bash
    source .venv/bin/activate
    ```
 
-3. Install the backend dependencies:
+2. Install the dependencies:
 
    ```bash
    pip install -r backend/requirements.txt
    ```
 
-4. Start the Flask API:
+3. Start the Flask application from the repository root:
 
    ```bash
    python backend/app.py
    ```
 
-   The API runs locally at `http://127.0.0.1:5000`.
+4. Open **http://127.0.0.1:5000**. The drawing page and API are served by the same Flask application.
 
-5. Open `frontend/index.html` in a browser. The frontend sends the canvas image to `http://127.0.0.1:5000/predict`.
+5. Check the model status at **http://127.0.0.1:5000/health**. A successful response contains `"status": "ok"` and `"model_loaded": true`.
 
-6. Check that the backend and model have loaded by visiting:
+## Deploy to Vercel
 
-   ```text
-   http://127.0.0.1:5000/health
-   ```
+The repository includes the Vercel entry point and configuration. To deploy:
 
-   A successful response contains `"status": "ok"` and `"model_loaded": true`.
+1. Sign in at [Vercel](https://vercel.com/).
+2. Select **Add New → Project** and import this GitHub repository.
+3. Keep the project root directory set to the repository root.
+4. Let Vercel detect the Flask/Python application. Do not add a custom build command or output directory.
+5. Deploy.
 
-**Note:** The frontend is configured for local development and expects the Flask API at `127.0.0.1:5000`. This is not a public deployment URL.
+The project pins Python 3.12 in `.python-version`, matching the version used during local TensorFlow testing. The root `requirements.txt` installs the backend dependencies for Vercel.
+
+After deployment, verify:
+- The deployment's root URL displays the drawing interface.
+- `/health` returns a successful response with `model_loaded: true`.
+- Drawing and submitting a digit returns a prediction from the model.
+
+**Important:** The repository is configured for Vercel deployment, but a successful public deployment has not been confirmed until these checks pass. Vercel's Python Function bundle-size and execution limits apply; TensorFlow dependency installation and model loading must be verified in the deployment logs.
 
 ## Prediction API
 
-The backend exposes:
+- `GET /` — serves the web interface.
 - `GET /health` — checks API and model status.
 - `POST /predict` — accepts a base64-encoded image and returns the predicted digit, confidence, and class probabilities.
 
@@ -125,6 +125,5 @@ See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) for request and response exampl
 
 ## Limitations
 
-- The application is configured for local execution; it is not deployed to a public hosting service.
-- The model is evaluated on MNIST, so performance may vary on handwriting that differs from the dataset.
-- The frontend's CSS and JavaScript and the backend preprocessing logic are currently kept in their respective main files rather than separated into modules.
+- The model is evaluated on MNIST; performance may vary on handwriting that differs from the dataset.
+- The application is intended as a demonstration and is not a production-grade handwriting recognition service.
